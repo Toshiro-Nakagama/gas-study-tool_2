@@ -909,8 +909,9 @@
           <div class="kpi-sub">間違い・曖昧な問題</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">連続学習日数</div>
+          <div class="kpi-label">学習継続状況</div>
           <div class="kpi-value" id="kpiStreakDays">0日</div>
+          <div class="kpi-sub" id="kpiLastStudyAt">最終学習：----/--/-- --:--</div>
           <div class="kpi-sub" id="kpiTotalAttemptsSub">累計演習 0回</div>
         </div>
       </div>
@@ -1738,6 +1739,7 @@
         totalAttempts: 0,
         totalCorrect: 0,
         studyDates: [],    // ['YYYY-MM-DD', ...] 連続学習日数計算用
+        lastStudiedAt: null, // 'yyyy/mm/dd hh:mm' 最終学習日時
         logs: []           // { time, questionId, topicCode, summary, mode, isCorrect }
       };
     }
@@ -1745,6 +1747,9 @@
     let progressData = SafeStorage.load() || createInitialProgress();
     if (!Array.isArray(progressData.studyDates)) {
       progressData.studyDates = [];
+    }
+    if (typeof progressData.lastStudiedAt !== "string") {
+      progressData.lastStudiedAt = null;
     }
 
     let currentTab = "dashboard"; // 'dashboard' | 'quiz4' | 'ox' | 'flashcard'
@@ -1778,6 +1783,15 @@
       const hh = String(dateObj.getHours()).padStart(2, "0");
       const mm = String(dateObj.getMinutes()).padStart(2, "0");
       return `${m}/${d} ${hh}:${mm}`;
+    }
+
+    function formatFullDateTime(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+      const d = String(dateObj.getDate()).padStart(2, "0");
+      const hh = String(dateObj.getHours()).padStart(2, "0");
+      const mm = String(dateObj.getMinutes()).padStart(2, "0");
+      return `${y}/${m}/${d} ${hh}:${mm}`;
     }
 
     function calculateStreakDays(studyDates) {
@@ -1858,6 +1872,7 @@
       if (!progressData.studyDates.includes(todayKey)) {
         progressData.studyDates.push(todayKey);
       }
+      progressData.lastStudiedAt = formatFullDateTime(now);
 
       const topicObj = TOPICS.find(t => t.id === question.topicId);
       progressData.logs.unshift({
@@ -1899,6 +1914,9 @@
       document.getElementById("kpiAccuracySub").textContent = `${progressData.totalCorrect} / ${progressData.totalAttempts} 正解`;
       document.getElementById("kpiReviewCount").textContent = `${reviewCount}問`;
       document.getElementById("kpiStreakDays").textContent = `${streakDays}日`;
+      document.getElementById("kpiLastStudyAt").textContent = progressData.lastStudiedAt
+        ? `最終学習：${progressData.lastStudiedAt}`
+        : "最終学習：----/--/-- --:--";
       document.getElementById("kpiTotalAttemptsSub").textContent = `累計演習 ${progressData.totalAttempts}回`;
       document.getElementById("storageBadge").textContent = SafeStorage.isAvailable()
         ? "● ブラウザ自動保存中"
@@ -2339,6 +2357,7 @@
             totalAttempts: Number(parsed.totalAttempts) || 0,
             totalCorrect: Number(parsed.totalCorrect) || 0,
             studyDates: Array.isArray(parsed.studyDates) ? parsed.studyDates : [],
+            lastStudiedAt: typeof parsed.lastStudiedAt === "string" ? parsed.lastStudiedAt : null,
             logs: Array.isArray(parsed.logs) ? parsed.logs : []
           };
           SafeStorage.save(progressData);
